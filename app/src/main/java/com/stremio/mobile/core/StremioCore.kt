@@ -439,11 +439,14 @@ class StremioCore(context: Context) {
      * streams are emitted immediately as a fallback.
      */
     fun resolvePlayableUrl(option: CoreStream): Flow<String> {
+        // Eklenti altyazilarinin yuklenmesi icin subtitles kaynak yolu.
+        // Bu null birakilirsa core hicbir addon'dan altyazi istemez.
+        val subtitlesPath = option.streamRequest?.path?.copy(resource = "subtitles")
         val selected = Player.Selected(
             stream = option.stream,
             streamRequest = option.streamRequest,
             metaRequest = option.metaRequest,
-            subtitlesPath = null,
+            subtitlesPath = subtitlesPath,
         )
         return newStateFlow(Field.PLAYER)
             .map { directUrl(getPlayer().stream) }

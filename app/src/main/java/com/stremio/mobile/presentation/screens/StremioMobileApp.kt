@@ -934,6 +934,14 @@ private fun BoardScreen(
                     }
                 }
 
+                MainSection.Downloads -> {
+                    item {
+                        com.stremio.mobile.download.DownloadsSection(
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        )
+                    }
+                }
+
                 MainSection.Settings -> {
                     when (settingsSubScreen) {
                         SettingsSubScreen.Main -> {

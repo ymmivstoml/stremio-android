@@ -7,16 +7,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -29,93 +26,99 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
+import kotlinx.coroutines.delay
 import java.io.File
 
 /**
- * İndirilen dosyaları gösteren pencere.
- * Dosyaya dokununca oynatıcıda açılır, "Sil" ile silinir.
+ * Ana menudeki "Downloads" sekmesinin icerigi.
+ * Ustte devam eden indirmeler (canli yuzde), altta bitmis dosyalar.
  */
 @Composable
-fun DownloadsDialog(onDismiss: () -> Unit) {
+fun DownloadsSection(modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    var refreshKey by remember { mutableIntStateOf(0) }
     var files by remember { mutableStateOf(StreamDownloader.list(context)) }
 
-    // Yenile butonuna basıldığında listeyi tazele
-    if (refreshKey >= 0) {
-        // refreshKey değişince bu blok yeniden çalışır
+    // Liste kendi kendine tazelensin
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(2000)
+            files = StreamDownloader.list(context)
+        }
     }
 
-    Dialog(onDismissRequest = onDismiss) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = 520.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(Color(0xFF1B1520))
-                .padding(16.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+    Column(modifier = modifier.fillMaxWidth()) {
+        Text(
+            text = "İndirilenler",
+            color = Color.White,
+            fontSize = 22.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(bottom = 8.dp, top = 4.dp)
+        )
+
+        StreamDownloader.active.forEach { item ->
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 6.dp)
             ) {
                 Text(
-                    text = "İndirilenler",
+                    text = item.name,
                     color = Color.White,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold
+                    fontSize = 14.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
-                TextButton(onClick = {
-                    files = StreamDownloader.list(context)
-                    refreshKey++
-                }) {
-                    Text("Yenile", color = Color(0xFF9B87FF))
-                }
-            }
-
-            if (files.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 32.dp),
-                    contentAlignment = Alignment.Center
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Henüz indirilen bir şey yok.\nOynatma ekranındaki İndir'e bas.",
+                        text = item.status + "  ·  " + StreamDownloader.progressText(item),
                         color = Color(0xFF9D92AD),
-                        fontSize = 14.sp
+                        fontSize = 12.sp,
+                        modifier = Modifier.weight(1f)
                     )
-                }
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    items(files) { file: File ->
-                        DownloadRow(
-                            file = file,
-                            onOpen = { StreamDownloader.open(context, file) },
-                            onDelete = {
-                                StreamDownloader.delete(file)
-                                files = StreamDownloader.list(context)
-                            }
-                        )
+                    if (item.finished) {
+                        TextButton(onClick = {
+                            StreamDownloader.forget(item)
+                            files = StreamDownloader.list(context)
+                        }) {
+                            Text("Tamam", color = Color(0xFF9B87FF), fontSize = 13.sp)
+                        }
+                    } else {
+                        TextButton(onClick = { StreamDownloader.cancel(item) }) {
+                            Text("İptal", color = Color(0xFFFF7B7B), fontSize = 13.sp)
+                        }
                     }
                 }
             }
+        }
 
-            Row(
+        if (files.isEmpty() && StreamDownloader.active.isEmpty()) {
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 8.dp),
-                horizontalArrangement = Arrangement.End
+                    .padding(vertical = 40.dp),
+                contentAlignment = Alignment.Center
             ) {
-                TextButton(onClick = onDismiss) {
-                    Text("Kapat", color = Color.White)
-                }
+                Text(
+                    text = "Henüz indirilen bir şey yok.\nBir bölüm oynatıp İndir'e bas.",
+                    color = Color(0xFF9D92AD),
+                    fontSize = 14.sp
+                )
             }
+        }
+
+        files.forEach { file: File ->
+            DownloadRow(
+                file = file,
+                onOpen = { StreamDownloader.open(context, file) },
+                onDelete = {
+                    StreamDownloader.delete(file)
+                    files = StreamDownloader.list(context)
+                }
+            )
         }
     }
 }
@@ -129,9 +132,11 @@ private fun DownloadRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .padding(vertical = 2.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color(0x14FFFFFF))
             .clickable(onClick = onOpen)
-            .padding(horizontal = 10.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
